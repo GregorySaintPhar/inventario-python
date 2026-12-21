@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de Inventario en Python</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f6;color:#1d2b27;font:17px/1.6 system-ui,"Segoe UI",sans-serif}
+header{background:#0f4c3f;color:#fff;padding:56px 20px}
+header>div,main{max-width:880px;margin:auto}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.15;margin:0 0 12px}
+header p{margin:0;color:#d5e8e1}
+main{padding:16px 20px 56px}
+h2{color:#0f4c3f;font-size:25px;margin:40px 0 12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid #dbe4e0}
+th{background:#e3eeea}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+code{background:#e3eeea;padding:2px 6px;border-radius:4px;font-size:.9em}
+pre{background:#16302a;color:#e8f3ef;padding:18px;border-radius:8px;overflow-x:auto;font-size:14px}
+pre code{background:none;padding:0}
+ol.flow{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px}
+.flow li{background:#fff;border:1px solid #b9cfc7;border-radius:8px;padding:10px 14px}
+.flow li:not(:last-child)::after{content:" →";color:#0f4c3f;font-weight:700}
+.total{font-size:36px;font-weight:700;color:#0f4c3f;margin:0}
+.low{color:#a33b12;font-weight:600}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Sistema de Inventario en Python</h1>
+<p>Gregory · Bootcamp de Python · 21 de diciembre de 2026</p>
+</div></header>
+<main>
+<h2>¿Qué hace el programa?</h2>
+<p>Administra los productos de una tienda. Permite agregarlos, buscarlos, registrar ventas, calcular el valor total y avisar cuando queda poco stock.</p>
+
+<h2>Las tres clases</h2>
+<div class="scroll"><table>
+<tr><th>Clase</th><th>Qué representa</th><th>Ejemplo</th></tr>
+<tr><td><code>Product</code></td><td>Un producto físico con precio y stock</td><td>Laptop Dell XPS 13</td></tr>
+<tr><td><code>DigitalProduct</code></td><td>Un producto que se descarga</td><td>Curso Python Avanzado</td></tr>
+<tr><td><code>Inventory</code></td><td>La lista que guarda y consulta los productos</td><td>La tienda</td></tr>
+</table></div>
+
+<h2>Conceptos que utiliza</h2>
+<p><strong>Encapsulamiento.</strong> El precio y el stock se controlan con <code>@property</code>. Si el valor es negativo, no se guarda.</p>
+<pre><code>@price.setter
+def price(self, value):
+    if value &lt; 0:
+        print(f"Error: precio inválido ({value}). Sin cambio.")
+        return
+    self._price = value</code></pre>
+<p><strong>Herencia.</strong> <code>DigitalProduct</code> reutiliza lo que ya tiene <code>Product</code>.</p>
+<p><strong>Polimorfismo.</strong> <code>reduce_stock()</code> resta unidades en un producto físico, pero en uno digital solo registra la descarga.</p>
+
+<h2>Cómo funciona</h2>
+<ol class="flow"><li>Crear inventario</li><li>Agregar 7 productos</li><li>Buscar</li><li>Vender</li><li>Ver valor y alertas</li></ol>
+
+<h2>Resultado después de las ventas</h2>
+<p class="total">$100,850.00</p>
+<p>Valor total de los productos físicos. En rojo, los que tienen menos de 10 unidades.</p>
+<div class="scroll"><table>
+<tr><th>Producto</th><th class="n">Precio</th><th class="n">Stock inicial</th><th class="n">Stock final</th></tr>
+<tr><td>Laptop Dell XPS 13</td><td class="n">$15,000</td><td class="n">5</td><td class="n low">3</td></tr>
+<tr><td>Mouse Logitech MX</td><td class="n">$850</td><td class="n">20</td><td class="n">20</td></tr>
+<tr><td>Teclado Mecánico</td><td class="n">$2,200</td><td class="n">3</td><td class="n low">1</td></tr>
+<tr><td>Monitor 24" 4K</td><td class="n">$4,500</td><td class="n">8</td><td class="n low">8</td></tr>
+<tr><td>Webcam HD 1080p</td><td class="n">$650</td><td class="n">6</td><td class="n low">1</td></tr>
+</table></div>
+
+<h2>Conclusión</h2>
+<p>Este programa muestra cómo organizar código con clases, proteger los datos y reutilizar código con herencia.</p>
+</main>
+</body>
+</html>

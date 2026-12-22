@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sistema de Inventario</title>
+<meta name="description" content="Libro digital ilustrado sobre inventario.py: clases Product, DigitalProduct e Inventory, con los resultados reales de su ejecución.">
+<style>
+:root{
+  --night:#0e1a30; --night-2:#16274a; --night-3:#1f3560; --desk:#070d19;
+  --cream:#f5eedf; --cream-2:#ebe1cc; --cream-3:#ddd0b4;
+  --orange:#e8843c; --orange-soft:#f0954a; --orange-ink:#a3440c; --orange-deep:#b85a1e;
+  --ink:#1b2438; --ink-soft:#56607a; --mist:#c9c0ad; --mist-2:#9aa3b8;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  --sans:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+  --pw:520px; --ph:722px; --t:1; --dur:900ms;
+  --u:calc(var(--t) * 1cqw);
+  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .32  0 0 0 0 .25  0 0 0 0 .15  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --fibers:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 .4  0 0 0 0 .3  0 0 0 0 .18  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; overflow:hidden; color:var(--cream); font-family:var(--sans);
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 45%, #1a2c52 0%, #0d1830 55%, var(--desk) 100%);
+  background-color:var(--desk);
+  -webkit-font-smoothing:antialiased;
+}
+body::before{ /* desk grain */
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.5;
+  background-image:var(--noise); mix-blend-mode:overlay;
+}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- stage ---------- */
+.stage{
+  position:fixed; inset:0; display:grid; place-items:center;
+  padding:0 0 64px; touch-action:pan-y; overflow:hidden;
+}
+.scene{perspective:calc(var(--pw) * 4.6); perspective-origin:50% 40%}
+.book{
+  position:relative; width:calc(var(--pw) * 2); height:var(--ph);
+  transform-style:preserve-3d;
+}
+.book.single{width:var(--pw)}
+.book::before{ /* hardcover board */
+  content:""; position:absolute; inset:-14px -18px -16px;
+  border-radius:9px;
+  background:
+    linear-gradient(90deg, transparent 49.2%, rgba(0,0,0,.55) 50%, transparent 50.8%),
+    var(--noise), linear-gradient(160deg,#13233f,#0a1426 70%);
+  box-shadow:
+    0 50px 90px -30px rgba(0,0,0,.85),
+    0 18px 30px -12px rgba(0,0,0,.6),
+    inset 0 0 0 1px rgba(255,255,255,.05),
+    inset 0 0 0 5px #0b1629, inset 0 0 0 6px rgba(232,132,60,.35);
+  transform:translateZ(-3px);
+}
+.book.single::before{inset:-10px -10px -12px -12px;background:var(--noise),linear-gradient(160deg,#13233f,#0a1426 70%)}
+
+.base{position:absolute; top:0; width:50%; height:100%}
+.base-left{left:0; box-shadow:-2px 2px 0 -1px #e3d8c1,-4px 4px 0 -2px #d3c6aa,-6px 6px 0 -3px #c2b392}
+.base-right{left:50%; box-shadow:2px 2px 0 -1px #e3d8c1,4px 4px 0 -2px #d3c6aa,6px 6px 0 -3px #c2b392}
+.leaf{
+  position:absolute; left:50%; top:0; width:50%; height:100%;
+  transform-origin:left center; transform-style:preserve-3d;
+  transition:transform var(--dur) cubic-bezier(.62,.04,.3,1);
+}
+.leaf.flipped{transform:rotateY(-180deg)}
+.face{position:absolute; inset:0; overflow:hidden; backface-visibility:hidden; -webkit-backface-visibility:hidden}
+.face.back{transform:rotateY(180deg)}
+.turning .face::after{
+  content:""; position:absolute; inset:0; z-index:20; pointer-events:none; opacity:0;
+  animation:shade var(--dur) ease-in-out;
+}
+.turning .face.front::after{background:linear-gradient(to left, rgba(10,8,4,.45), rgba(10,8,4,.1) 55%, rgba(255,255,255,.06))}
+.turning .face.back::after{background:linear-gradient(to right, rgba(10,8,4,.45), rgba(10,8,4,.1) 55%, rgba(255,255,255,.06))}
+@keyframes shade{0%{opacity:0}50%{opacity:1}100%{opacity:0}}
+
+.sheet{
+  position:absolute; inset:0; transform-origin:left center;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  transition:transform var(--dur) cubic-bezier(.45,.05,.35,1), opacity var(--dur) cubic-bezier(.7,0,.9,.4);
+  box-shadow:3px 3px 0 -1px #e3d8c1, 5px 5px 0 -2px #cfc1a4;
+}
+.sheet.turned{transform:rotateY(-96deg); opacity:0; pointer-events:none}
+
+/* ---------- pages ---------- */
+.page{
+  position:absolute; inset:0; overflow:hidden; container-type:size;
+  background-color:var(--cream); color:var(--ink);
+  background-image:var(--fibers), var(--noise),
+    radial-gradient(ellipse at 30% 20%, #fbf6ea 0%, var(--cream) 50%, #efe5d0 100%);
+}
+.page.night{
+  background-color:var(--night); color:var(--cream);
+  background-image:var(--noise), radial-gradient(ellipse at 50% 30%, #1a2d52 0%, var(--night) 70%);
+}
+.page::before{ /* paper tooth on top of art */
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background-image:var(--noise); mix-blend-mode:multiply; opacity:.55;
+}
+.page.night::before{mix-blend-mode:screen; opacity:.18}
+.page::after{ /* gutter */
+  content:""; position:absolute; inset:0; z-index:5; pointer-events:none;
+}
+.page[data-side="L"]::after{background:linear-gradient(to left, rgba(25,15,0,.32), rgba(25,15,0,.1) 3.5%, transparent 11%), linear-gradient(to right, rgba(255,255,255,.12), transparent 2%)}
+.page[data-side="R"]::after{background:linear-gradient(to right, rgba(25,15,0,.32), rgba(25,15,0,.1) 3.5%, transparent 11%), linear-gradient(to left, rgba(255,255,255,.12), transparent 2%)}
+.page[data-side="S"]::after{background:linear-gradient(to right, rgba(25,15,0,.22), transparent 6%)}
+.art{position:absolute; inset:0; z-index:0; width:100%; height:100%; display:block}
+.pad{
+  position:absolute; z-index:2; inset:calc(var(--u)*9) calc(var(--u)*9) calc(var(--u)*11.5);
+  display:flex; flex-direction:column;
+}
+.single .pad{overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none}
+.single .pad::-webkit-scrollbar{display:none}
+.runner,.folio{
+  position:absolute; z-index:3; font:600 calc(var(--u)*1.55)/1 var(--sans);
+  letter-spacing:.22em; text-transform:uppercase; color:var(--ink-soft);
+}
+.night .runner,.night .folio{color:var(--mist-2)}
+.runner{top:calc(var(--u)*4.4)}
+.folio{bottom:calc(var(--u)*4.6); font-family:var(--serif); letter-spacing:.08em; font-size:calc(var(--u)*2.1); font-weight:400}
+.folio::before{content:""; display:inline-block; width:calc(var(--u)*4); height:1px; background:currentColor; vertical-align:middle; margin:0 calc(var(--u)*1.6); opacity:.6}
+[data-side="L"] .runner,[data-side="L"] .folio{left:calc(var(--u)*9)}
+[data-side="L"] .folio{flex-direction:row-reverse; display:flex; align-items:center}
+[data-side="L"] .folio::before{margin-left:calc(var(--u)*1.6)}
+[data-side="R"] .runner,[data-side="R"] .folio,[data-side="S"] .runner,[data-side="S"] .folio{right:calc(var(--u)*9)}
+
+/* type */
+.kicker{font:700 calc(var(--u)*1.75)/1.3 var(--sans); letter-spacing:.3em; text-transform:uppercase; color:var(--orange-ink); margin:0}
+.night .kicker{color:var(--orange-soft)}
+.display{font:500 calc(var(--u)*13)/.88 var(--serif); letter-spacing:-.035em; margin:0}
+.h1{font:500 calc(var(--u)*9.4)/.95 var(--serif); letter-spacing:-.03em; margin:calc(var(--u)*2.4) 0 0}
+.h1 em,.display em{font-style:italic; color:var(--orange-ink)}
+.night .h1 em,.night .display em{color:var(--orange-soft)}
+.lead{font:italic 400 calc(var(--u)*3.3)/1.42 var(--serif); margin:calc(var(--u)*4) 0 0; color:var(--ink)}
+.night .lead{color:var(--cream)}
+p.body,.body p{font:400 calc(var(--u)*2.95)/1.55 var(--serif); margin:calc(var(--u)*2.6) 0 0}
+.muted{color:var(--ink-soft)} .night .muted{color:var(--mist-2)}
+code,.mono{font-family:var(--mono); font-size:.88em}
+p code,li code{background:rgba(163,68,12,.09); padding:.05em .3em; border-radius:3px; color:var(--orange-ink)}
+.night p code,.night li code{background:rgba(240,149,74,.12); color:var(--orange-soft)}
+.rule{height:1px; background:currentColor; opacity:.25; margin:calc(var(--u)*4.5) 0; border:0}
+.rule.short{width:calc(var(--u)*12); opacity:1; height:2px; background:var(--orange)}
+.grow{flex:1 1 auto}
+.ghost{
+  position:absolute; z-index:0; pointer-events:none; font:italic 500 calc(var(--u)*60)/.8 var(--serif);
+  color:transparent; -webkit-text-stroke:1px rgba(163,68,12,.22); letter-spacing:-.06em;
+}
+.night .ghost{-webkit-text-stroke:1px rgba(240,149,74,.2)}
+
+pre.code{
+  margin:calc(var(--u)*3.6) 0 0; padding:calc(var(--u)*3) calc(var(--u)*3.4);
+  background:var(--night); color:#e9e1cf; border-radius:calc(var(--u)*1.4);
+  font:400 calc(var(--u)*2.3)/1.6 var(--mono); white-space:pre-wrap; word-break:break-word;
+  box-shadow:0 calc(var(--u)*2) calc(var(--u)*4) calc(var(--u)*-2) rgba(14,26,48,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+  position:relative;
+}
+.night pre.code{background:#08111f}
+pre.code .k{color:var(--orange-soft)} pre.code .s{color:#e9c98f} pre.code .c{color:#8e99b3; font-style:italic} pre.code .f{color:#9fd0e8} pre.code .d{color:#d7a6f0}
+pre.code::before{content:attr(data-label); position:absolute; top:calc(var(--u)*-1.9); right:calc(var(--u)*2.6);
+  font:700 calc(var(--u)*1.45)/1 var(--sans); letter-spacing:.2em; text-transform:uppercase; background:var(--orange); color:var(--night);
+  padding:calc(var(--u)*.9) calc(var(--u)*1.6); border-radius:99px}
+
+/* ---- specific pages ---- */
+.cover-right .pad{justify-content:center}
+.cover-title{font:500 calc(var(--u)*12.6)/.92 var(--serif); letter-spacing:-.04em; margin:calc(var(--u)*4) 0 0}
+.cover-title span{display:block}
+.cover-title em{color:var(--orange-soft); font-style:italic}
+.author{font:400 calc(var(--u)*6)/1.2 var(--serif); margin:0}
+.byline{display:flex; align-items:flex-end; justify-content:space-between; gap:calc(var(--u)*3)}
+.seal{width:calc(var(--u)*15); height:calc(var(--u)*15); flex:none}
+
+.stats{display:grid; grid-template-columns:repeat(3,1fr); gap:calc(var(--u)*2); margin-top:auto}
+.stat{border-top:2px solid var(--ink); padding-top:calc(var(--u)*1.8)}
+.stat b{display:block; font:500 calc(var(--u)*11)/1 var(--serif); letter-spacing:-.04em; color:var(--orange-ink)}
+.stat span{font:600 calc(var(--u)*1.7)/1.3 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft)}
+
+.steps{list-style:none; margin:calc(var(--u)*4) 0 0; padding:0; position:relative; counter-reset:s}
+.steps::before{content:""; position:absolute; left:calc(var(--u)*2.3); top:calc(var(--u)*1.5); bottom:calc(var(--u)*1.5); width:2px; background:linear-gradient(var(--orange), var(--cream-3))}
+.steps li{position:relative; padding-left:calc(var(--u)*8); margin-bottom:calc(var(--u)*3.3); counter-increment:s}
+.steps li::before{
+  content:counter(s); position:absolute; left:0; top:calc(var(--u)*-.3);
+  width:calc(var(--u)*4.8); height:calc(var(--u)*4.8); border-radius:50%;
+  display:grid; place-items:center; background:var(--cream); border:2px solid var(--orange);
+  font:700 calc(var(--u)*2)/1 var(--sans); color:var(--orange-ink);
+}
+.steps li.hot::before{background:var(--night); border-color:var(--night); color:var(--orange-soft)}
+.steps b{display:block; font:600 calc(var(--u)*3.05)/1.25 var(--serif)}
+.steps small{display:block; font:400 calc(var(--u)*2.2)/1.4 var(--mono); color:var(--ink-soft); margin-top:calc(var(--u)*.4)}
+.ok{color:#2d6a3e} .no{color:var(--orange-ink)}
+
+.cols{display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--u)*4); margin-top:calc(var(--u)*4)}
+.cols h3{font:700 calc(var(--u)*1.75)/1.2 var(--sans); letter-spacing:.24em; text-transform:uppercase; margin:0 0 calc(var(--u)*1.4); padding-bottom:calc(var(--u)*1.2); border-bottom:2px solid var(--orange)}
+.cols ul{list-style:none; margin:0; padding:0}
+.cols li{font:400 calc(var(--u)*2.3)/1.35 var(--mono); padding:calc(var(--u)*.9) 0; border-bottom:1px solid rgba(27,36,56,.14)}
+.cols li small{display:block; font:italic 400 calc(var(--u)*2.15)/1.35 var(--serif); color:var(--ink-soft)}
+.specimen{margin-top:auto; padding:calc(var(--u)*2.6) calc(var(--u)*3); border:1px solid rgba(27,36,56,.25); border-left:4px solid var(--orange); background:rgba(255,255,255,.35)}
+.specimen .kicker{font-size:calc(var(--u)*1.5)}
+.specimen p{font:400 calc(var(--u)*2.15)/1.45 var(--mono); margin:calc(var(--u)*1.2) 0 0}
+
+.inv-left .pad{justify-content:flex-start}
+.methods{list-style:none; margin:calc(var(--u)*3.2) 0 0; padding:0; display:grid; gap:0}
+.methods li{display:grid; grid-template-columns:calc(var(--u)*5.5) 1fr; gap:calc(var(--u)*.5) calc(var(--u)*1.5); padding:calc(var(--u)*2.1) 0; border-top:1px solid rgba(27,36,56,.16)}
+.methods li:last-child{border-bottom:1px solid rgba(27,36,56,.16)}
+.methods i{font:italic 500 calc(var(--u)*4)/1 var(--serif); color:var(--orange-ink); grid-row:span 2}
+.methods code{font:600 calc(var(--u)*2.55)/1.3 var(--mono); color:var(--ink); background:none; padding:0}
+.methods span{font:400 calc(var(--u)*2.55)/1.4 var(--serif); color:var(--ink-soft)}
+.methods span q{font-family:var(--mono); font-size:.9em; color:var(--ink); quotes:"“" "”"}
+
+.duo{display:grid; grid-template-columns:1fr; gap:calc(var(--u)*2.4); margin-top:calc(var(--u)*3.6)}
+.card{border-radius:calc(var(--u)*1.6); padding:calc(var(--u)*2.6) calc(var(--u)*3); background:rgba(255,255,255,.05); border:1px solid rgba(245,238,223,.16)}
+.card.hot{border-color:var(--orange-soft); background:linear-gradient(135deg, rgba(240,149,74,.16), rgba(240,149,74,.03))}
+.card .kicker{font-size:calc(var(--u)*1.5)}
+.card p{font:400 calc(var(--u)*2.75)/1.45 var(--serif); margin:calc(var(--u)*1.2) 0 0}
+.card samp{display:block; margin-top:calc(var(--u)*1.4); font:400 calc(var(--u)*2.3)/1.45 var(--mono); color:#e9c98f}
+.big-arrow{font:500 calc(var(--u)*5.5)/1 var(--serif); color:var(--orange-soft)}
+
+.hero{font:500 calc(var(--u)*15.5)/.9 var(--serif); letter-spacing:-.045em; margin:calc(var(--u)*3) 0 0; color:var(--ink); font-variant-numeric:lining-nums}
+.hero sup{font-size:.42em; vertical-align:.95em; color:var(--orange-ink); margin-right:.04em}
+.hero small{font-size:.38em; color:var(--ink-soft); letter-spacing:-.02em}
+.bars{list-style:none; margin:calc(var(--u)*4.5) 0 0; padding:0}
+.bars li{display:grid; grid-template-columns:1fr auto; gap:calc(var(--u)*1.1) calc(var(--u)*2); align-items:end; padding:calc(var(--u)*2) 0}
+.bars .nm{font:400 calc(var(--u)*2.7)/1.2 var(--serif)}
+.bars .vl{font:600 calc(var(--u)*2.5)/1.2 var(--mono); color:var(--ink); font-variant-numeric:tabular-nums}
+.bars .vl small{font-weight:400; color:var(--ink-soft); font-size:.86em; margin-left:.4em}
+.track{grid-column:1/-1; height:calc(var(--u)*2.3); background:rgba(27,36,56,.08); border-radius:0 4px 4px 0; position:relative}
+.fill{position:absolute; left:0; top:0; bottom:0; min-width:3px; border-radius:0 4px 4px 0; background:linear-gradient(90deg, var(--orange-deep), var(--orange))}
+.note{font:italic 400 calc(var(--u)*2.55)/1.45 var(--serif); color:var(--ink-soft); margin:calc(var(--u)*2.8) 0 0}
+
+.legend{display:flex; gap:calc(var(--u)*3); margin-top:calc(var(--u)*3.6); font:600 calc(var(--u)*1.8)/1 var(--sans); letter-spacing:.12em; text-transform:uppercase; color:var(--ink-soft)}
+.legend span{display:flex; align-items:center; gap:calc(var(--u)*1)}
+.legend i{display:inline-block; width:calc(var(--u)*3.2); height:calc(var(--u)*1.5); border-radius:0 3px 3px 0}
+.sw-before{background:transparent; border:1.5px solid var(--ink-soft)}
+.sw-after{background:var(--orange)}
+.sw-min{width:0!important; border-left:2px dashed var(--ink); height:calc(var(--u)*2.4)!important}
+.stock{list-style:none; margin:calc(var(--u)*2.6) 0 0; padding:0; position:relative}
+.stock li{display:grid; grid-template-columns:calc(var(--u)*24) 1fr calc(var(--u)*11); align-items:center; gap:calc(var(--u)*1.6); padding:calc(var(--u)*2) 0}
+.stock .nm{font:400 calc(var(--u)*2.55)/1.15 var(--serif)}
+.stock .vl{font:600 calc(var(--u)*2.5)/1 var(--mono); text-align:right; white-space:nowrap}
+.stock .vl.same{color:var(--ink-soft); font-weight:400}
+.st{position:relative; height:calc(var(--u)*5)}
+.st .b{position:absolute; left:0; top:0; height:calc(var(--u)*1.9); border:1.5px solid var(--ink-soft); border-radius:0 3px 3px 0}
+.st .a{position:absolute; left:0; bottom:0; height:calc(var(--u)*2.5); min-width:3px; background:var(--orange); border-radius:0 3px 3px 0}
+.st .min{position:absolute; left:50%; top:calc(var(--u)*-1.2); bottom:calc(var(--u)*-1.2); border-left:2px dashed var(--ink)}
+.axis{display:grid; grid-template-columns:calc(var(--u)*24) 1fr calc(var(--u)*11); gap:calc(var(--u)*1.6); font:400 calc(var(--u)*1.8)/1 var(--mono); color:var(--ink-soft)}
+.axis div{display:flex; justify-content:space-between}
+.alerts{margin-top:auto; background:var(--night); color:var(--cream); border-radius:calc(var(--u)*1.6); padding:calc(var(--u)*2.8) calc(var(--u)*3.2); box-shadow:0 calc(var(--u)*2) calc(var(--u)*4) calc(var(--u)*-2) rgba(14,26,48,.6)}
+.alerts .kicker{color:var(--orange-soft)}
+.alerts ul{list-style:none; margin:calc(var(--u)*1.6) 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--u)*1.4) calc(var(--u)*2.4)}
+.alerts li{display:flex; gap:calc(var(--u)*1.4); align-items:center; font:400 calc(var(--u)*2.35)/1.3 var(--serif)}
+.alerts li b{display:block; font:600 calc(var(--u)*2.3)/1.25 var(--mono); color:var(--orange-soft)}
+.alerts .ic{flex:none; width:calc(var(--u)*3.6); height:calc(var(--u)*3.6); border-radius:50%; background:var(--orange); color:var(--night); display:grid; place-items:center; font:800 calc(var(--u)*2.1)/1 var(--sans)}
+.sales{display:flex; flex-wrap:wrap; gap:calc(var(--u)*1) calc(var(--u)*1.2); margin-top:calc(var(--u)*2.4)}
+.sales span{font:400 calc(var(--u)*2.05)/1 var(--mono); padding:calc(var(--u)*1) calc(var(--u)*1.4); border-radius:99px; border:1px solid rgba(27,36,56,.25)}
+.sales span.dl{border-style:dashed; color:var(--orange-ink); border-color:var(--orange-ink)}
+
+.quote{font:italic 400 calc(var(--u)*4.4)/1.25 var(--serif); margin:calc(var(--u)*4) 0 0; padding-left:calc(var(--u)*3.5); border-left:3px solid var(--orange); color:var(--ink)}
+.takeaways{list-style:none; margin:auto 0 0; padding:0; display:grid; gap:calc(var(--u)*3.4)}
+.takeaways li{display:grid; grid-template-columns:calc(var(--u)*10) 1fr; gap:calc(var(--u)*2.4); align-items:center}
+.takeaways svg{width:100%; height:auto}
+.takeaways b{display:block; font:600 calc(var(--u)*3.3)/1.2 var(--serif)}
+.takeaways span{font:400 calc(var(--u)*2.6)/1.4 var(--serif); color:var(--ink-soft)}
+
+.backcover .pad{align-items:center; text-align:center; justify-content:center}
+.backcover .emblem{width:calc(var(--u)*46); height:auto}
+.backcover h2{font:500 calc(var(--u)*7.6)/1 var(--serif); letter-spacing:-.03em; margin:calc(var(--u)*5) 0 0}
+.backcover h2 em{color:var(--orange-soft)}
+.colophon{font:400 calc(var(--u)*2.6)/1.6 var(--serif); color:var(--mist); max-width:calc(var(--u)*62); margin:calc(var(--u)*4) auto 0}
+.facts{display:flex; gap:calc(var(--u)*6); justify-content:center; margin-top:calc(var(--u)*6); font:600 calc(var(--u)*1.75)/1.4 var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--mist-2)}
+.facts b{display:block; font:500 calc(var(--u)*8)/1 var(--serif); letter-spacing:-.02em; color:var(--cream); text-transform:none}
+.fin{font:italic 400 calc(var(--u)*3.2)/1 var(--serif); color:var(--orange-soft); margin-top:calc(var(--u)*6)}
+
+/* ---------- chrome ---------- */
+.nav{
+  position:fixed; top:calc(50% - 32px); z-index:10; transform:translateY(-50%);
+  width:56px; height:56px; border-radius:50%; border:1px solid rgba(245,238,223,.25);
+  background:rgba(14,26,48,.72); color:var(--cream); cursor:pointer;
+  display:grid; place-items:center; backdrop-filter:blur(6px);
+  transition:background .2s, border-color .2s, opacity .2s, transform .2s;
+}
+.nav:hover{background:var(--orange); border-color:var(--orange); color:var(--night)}
+.nav:focus-visible,.dots button:focus-visible{outline:3px solid var(--orange-soft); outline-offset:3px}
+.nav:disabled{opacity:.25; cursor:default; background:rgba(14,26,48,.72); color:var(--cream); border-color:rgba(245,238,223,.25)}
+.nav svg{width:22px; height:22px}
+.nav.prev{left:max(20px, calc(50% - var(--pw) - 96px))}
+.nav.next{right:max(20px, calc(50% - var(--pw) - 96px))}
+.bar{
+  position:fixed; left:0; right:0; bottom:0; z-index:10; height:64px;
+  display:flex; align-items:center; justify-content:center; gap:28px;
+  padding:0 16px calc(env(safe-area-inset-bottom)); font:600 13px/1 var(--sans); letter-spacing:.08em; color:var(--mist);
+}
+.status{min-width:150px; text-align:center; font-variant-numeric:tabular-nums}
+.dots{display:flex; gap:6px}
+.dots button{width:26px; height:26px; border:0; padding:0; background:transparent; cursor:pointer; display:grid; place-items:center; border-radius:50%}
+.dots button::before{content:""; width:8px; height:8px; border-radius:50%; background:rgba(245,238,223,.3); transition:all .25s}
+.dots button[aria-current="true"]::before{width:10px; height:10px; background:var(--orange)}
+.dots button:hover::before{background:var(--orange-soft)}
+.hint{color:var(--mist-2); font-weight:400; letter-spacing:.04em}
+.hint kbd{font:600 11px/1 var(--sans); border:1px solid rgba(245,238,223,.3); border-radius:4px; padding:3px 6px; color:var(--cream)}
+
+@media (max-width:899px){
+  .stage{padding:0 0 76px}
+  .nav{top:auto; bottom:12px; transform:none; width:48px; height:48px}
+  .nav.prev{left:16px} .nav.next{right:16px}
+  .bar{height:76px; gap:14px; flex-direction:column; justify-content:center; padding-bottom:calc(env(safe-area-inset-bottom) + 4px)}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .leaf,.sheet{transition:none!important}
+  .turning .face::after{animation:none!important}
+  .dots button::before,.nav{transition:none}
+}
+@media (forced-colors:active){
+  .fill,.st .a,.sw-after{background:Highlight; forced-color-adjust:none}
+}
+</style>
+</head>
+<body>
+
+<!-- shared SVG defs (no display:none so gradients resolve) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="g-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f0954a" stop-opacity=".95"/>
+      <stop offset=".35" stop-color="#e8843c" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#e8843c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f0954a" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#f0954a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1428"/><stop offset=".6" stop-color="#14264a"/><stop offset="1" stop-color="#0c172d"/>
+    </linearGradient>
+    <linearGradient id="g-floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8843c" stop-opacity=".22"/><stop offset="1" stop-color="#e8843c" stop-opacity="0"/>
+    </linearGradient>
+    <symbol id="cube" viewBox="0 0 120 140" overflow="visible">
+      <polygon points="0,35 60,70 60,140 0,105" fill="var(--cl,#e8843c)"/>
+      <polygon points="60,70 120,35 120,105 60,140" fill="var(--cr,#b85a1e)"/>
+      <polygon points="60,0 120,35 60,70 0,35" fill="var(--ct,#f3e7cf)"/>
+      <path d="M30,17.5 L90,52.5 M60,70 L60,140" stroke="rgba(14,26,48,.28)" stroke-width="3" fill="none"/>
+      <polyline points="0,35 60,70 120,35" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+    </symbol>
+    <symbol id="wire" viewBox="0 0 120 140" overflow="visible">
+      <polygon points="60,0 120,35 120,105 60,140 0,105 0,35" fill="rgba(240,149,74,.08)"/>
+      <g fill="none" stroke="#f0954a" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round">
+        <polygon points="60,0 120,35 120,105 60,140 0,105 0,35"/>
+        <polyline points="0,35 60,70 120,35"/><line x1="60" y1="70" x2="60" y2="140"/>
+      </g>
+      <path d="M60,82 v30 m-11,-11 l11,11 l11,-11" stroke="#f5eedf" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main class="stage" id="stage" aria-roledescription="libro" aria-label="Sistema de Inventario en Python — libro digital">
+  <div class="scene"><div class="book" id="book"></div></div>
+</main>
+
+<button class="nav prev" id="prev" type="button" aria-label="Página anterior">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+</button>
+<button class="nav next" id="next" type="button" aria-label="Página siguiente">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+</button>
+<nav class="bar" aria-label="Capítulos">
+  <div class="status" id="status" aria-live="polite">Páginas 1–2 de 14</div>
+  <div class="dots" id="dots"></div>
+  <div class="hint"><kbd>←</kbd> <kbd>→</kbd> o desliza</div>
+</nav>
+
+<!-- ============ PAGES (arranged by script) ============ -->
+<div id="pages" hidden>
+
+<!-- 1 · Portada (ilustración) -->
+<section class="page night" aria-label="Página 1">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Ilustración: cinco cajas sólidas apiladas y dos cajas digitales flotando sobre un sol naranja">
+    <rect width="720" height="1000" fill="url(#g-sky)"/>
+    <circle cx="360" cy="430" r="330" fill="url(#g-sun)" opacity=".6"/>
+    <g fill="none" stroke="#f5eedf" stroke-opacity=".09">
+      <circle cx="360" cy="430" r="190"/><circle cx="360" cy="430" r="270"/><circle cx="360" cy="430" r="360" stroke-dasharray="2 8"/><circle cx="360" cy="430" r="460"/>
+    </g>
+    <g fill="#f5eedf">
+      <circle cx="82" cy="120" r="1.6" opacity=".8"/><circle cx="160" cy="70" r="1" opacity=".6"/><circle cx="610" cy="96" r="1.8" opacity=".9"/>
+      <circle cx="540" cy="180" r="1" opacity=".5"/><circle cx="660" cy="260" r="1.3" opacity=".7"/><circle cx="58" cy="330" r="1" opacity=".5"/>
+      <circle cx="120" cy="230" r="1.2" opacity=".6"/><circle cx="470" cy="60" r="1" opacity=".6"/><circle cx="300" cy="110" r="1.4" opacity=".7"/>
+      <circle cx="660" cy="430" r="1" opacity=".5"/><circle cx="40" cy="520" r="1.4" opacity=".6"/><circle cx="690" cy="620" r="1.1" opacity=".5"/>
+    </g>
+    <path d="M610 96 l0 -14 M610 96 l0 14 M610 96 l-14 0 M610 96 l14 0" stroke="#f5eedf" stroke-opacity=".6" stroke-width="1"/>
+    <ellipse cx="372" cy="835" rx="290" ry="70" fill="url(#g-floor)"/>
+    <ellipse cx="372" cy="812" rx="210" ry="38" fill="#050b16" opacity=".55"/>
+    <g transform="translate(360 700) scale(1.42) translate(-360 -700)">
+      <use href="#cube" x="240" y="560" width="120" height="140"/>
+      <use href="#cube" x="300" y="595" width="120" height="140"/>
+      <use href="#cube" x="360" y="630" width="120" height="140"/>
+      <use href="#cube" x="240" y="490" width="120" height="140" style="--cl:#f0954a;--cr:#c2611f"/>
+      <use href="#cube" x="300" y="525" width="120" height="140" style="--cl:#f0954a;--cr:#c2611f"/>
+    </g>
+    <g>
+      <circle cx="232" cy="345" r="120" fill="url(#g-glow)"/>
+      <use href="#wire" x="176" y="282" width="110" height="128"/>
+      <circle cx="496" cy="300" r="110" fill="url(#g-glow)"/>
+      <use href="#wire" x="446" y="238" width="96" height="112"/>
+    </g>
+    <g font-family="Consolas, monospace" font-size="17" fill="#c9c0ad" letter-spacing="1">
+      <path d="M560 640 h70" stroke="#c9c0ad" stroke-opacity=".6"/><circle cx="560" cy="640" r="3" fill="#f0954a"/>
+      <text x="560" y="628">Product × 5</text>
+      <path d="M96 250 h80" stroke="#c9c0ad" stroke-opacity=".6"/><circle cx="176" cy="250" r="3" fill="#f0954a"/>
+      <text x="64" y="238">DigitalProduct × 2</text>
+    </g>
+    <g font-family="Segoe UI, Arial, sans-serif" fill="#f5eedf">
+      <text x="64" y="926" font-size="15" letter-spacing="5" opacity=".75">INVENTARIO.PY</text>
+      <text x="656" y="926" font-size="15" letter-spacing="5" opacity=".75" text-anchor="end">3 CLASES · 7 PRODUCTOS</text>
+      <line x1="64" y1="900" x2="656" y2="900" stroke="#f5eedf" stroke-opacity=".2"/>
+    </g>
+  </svg>
+  <div class="folio">1</div>
+</section>
+
+<!-- 2 · Portada (título) -->
+<section class="page night cover-right" aria-label="Página 2">
+  <div class="runner">Edición ilustrada</div>
+  <div class="pad">
+    <p class="kicker">Bootcamp de Python</p>
+    <h1 class="cover-title"><span>Sistema</span><span>de Inventario</span><span><em>en Python</em></span></h1>
+    <hr class="rule short" style="margin-top:calc(var(--u)*5)">
+    <p class="lead" style="margin-top:0;max-width:88%">Un recorrido por <code>inventario.py</code>: tres clases, siete productos y lo que el programa imprime de verdad.</p>
+    <div class="grow"></div>
+    <div class="byline">
+      <div>
+        <p class="kicker" style="margin-bottom:calc(var(--u)*1.6)">Autor</p>
+        <p class="author">Gregory</p>
+      </div>
+      <svg class="seal" viewBox="0 0 120 120" aria-hidden="true">
+        <defs><path id="seal-c" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"/></defs>
+        <circle cx="60" cy="60" r="56" fill="none" stroke="#f0954a" stroke-width="1.5"/>
+        <circle cx="60" cy="60" r="34" fill="none" stroke="#f0954a" stroke-opacity=".5"/>
+        <text font-family="Segoe UI, Arial" font-size="9.5" letter-spacing="3.2" fill="#f5eedf" font-weight="600"><textPath href="#seal-c">PRODUCT · DIGITALPRODUCT · INVENTORY ·</textPath></text>
+        <use href="#cube" x="42" y="38" width="36" height="42"/>
+      </svg>
+    </div>
+  </div>
+  <div class="folio">2</div>
+</section>
+
+<!-- 3 · Qué hace -->
+<section class="page" aria-label="Página 3">
+  <div class="runner">Sistema de Inventario</div>
+  <span class="ghost" aria-hidden="true" style="right:calc(var(--u)*-6);top:calc(var(--u)*6)">01</span>
+  <div class="pad">
+    <p class="kicker">Capítulo uno</p>
+    <h2 class="h1">Qué hace<br><em>el programa</em></h2>
+    <p class="lead">Simula el inventario de una tienda: registra productos físicos y digitales, los busca por nombre, procesa ventas, calcula cuánto vale lo que hay en bodega y avisa cuando el stock baja.</p>
+    <p class="body muted">Todo ocurre en un solo archivo, de arriba abajo, sin pedir nada al usuario. Las cifras de este libro salen de esa ejecución.</p>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>productos</span></div>
+      <div class="stat"><b>5</b><span>físicos</span></div>
+      <div class="stat"><b>2</b><span>digitales</span></div>
+    </div>
+  </div>
+  <div class="folio">3</div>
+</section>
+
+<!-- 4 · Guion -->
+<section class="page" aria-label="Página 4">
+  <div class="runner">Capítulo uno</div>
+  <div class="pad">
+    <p class="kicker">Nueve pasos</p>
+    <ol class="steps">
+      <li><b>Crear el inventario</b><small>Inventario con 0 productos</small></li>
+      <li><b>Agregar 5 productos físicos</b><small>Laptop, Mouse, Teclado, Monitor, Webcam</small></li>
+      <li><b>Agregar 2 productos digitales</b><small>Curso Python Avanzado · Suite Adobe Creative</small></li>
+      <li><b>Listar todo</b><small>INVENTARIO (7 productos)</small></li>
+      <li><b>Buscar por nombre</b><small><span class="ok">✓</span> Mouse Logitech MX · <span class="no">✗</span> Impresora Laser</small></li>
+      <li><b>Simular 4 ventas</b><small>Laptop −2 · Teclado −2 · Curso −10 · Webcam −5</small></li>
+      <li class="hot"><b>Valor total (físicos)</b><small>$100,850.00</small></li>
+      <li class="hot"><b>Stock bajo (menos de 10)</b><small>4 alertas</small></li>
+      <li><b>Estado final</b><small>INVENTARIO (7 productos)</small></li>
+    </ol>
+  </div>
+  <div class="folio">4</div>
+</section>
+
+<!-- 5 · Herencia (ilustración) -->
+<section class="page night" aria-label="Página 5">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Diagrama: DigitalProduct hereda de Product">
+    <rect width="720" height="1000" fill="url(#g-sky)"/>
+    <text x="-20" y="985" font-family="Palatino Linotype, Georgia, serif" font-style="italic" font-size="200" fill="none" stroke="#f0954a" stroke-opacity=".14" letter-spacing="-6">Herencia</text>
+    <circle cx="360" cy="690" r="260" fill="url(#g-glow)"/>
+    <g font-family="Segoe UI, Arial, sans-serif" font-size="14" letter-spacing="4" fill="#9aa3b8">
+      <text x="110" y="128">FIG. 1 — ÁRBOL DE CLASES</text>
+    </g>
+    <!-- Product card -->
+    <g transform="translate(100 160)">
+      <rect width="520" height="300" rx="20" fill="#16274a" stroke="#f5eedf" stroke-opacity=".22"/>
+      <rect width="520" height="64" rx="20" fill="#1f3560"/><rect y="44" width="520" height="20" fill="#1f3560"/>
+      <use href="#cube" x="26" y="12" width="34" height="40"/>
+      <text x="78" y="42" font-family="Consolas, monospace" font-size="25" fill="#f5eedf"><tspan fill="#f0954a">class</tspan> Product</text>
+      <g font-family="Consolas, monospace" font-size="19" fill="#c9c0ad">
+        <text x="32" y="112">name · category</text>
+        <text x="32" y="148">_price  <tspan fill="#9aa3b8">→ @property price</tspan></text>
+        <text x="32" y="184">_stock  <tspan fill="#9aa3b8">→ @property stock</tspan></text>
+        <line x1="32" y1="206" x2="488" y2="206" stroke="#f5eedf" stroke-opacity=".14"/>
+        <text x="32" y="240">add_stock() · reduce_stock()</text>
+        <text x="32" y="274">total_value() · __str__() · __repr__()</text>
+      </g>
+    </g>
+    <!-- inheritance arrow (UML) -->
+    <path d="M360 610 V500" stroke="#f0954a" stroke-width="3"/>
+    <polygon points="360,462 382,500 338,500" fill="#0e1a30" stroke="#f0954a" stroke-width="3" stroke-linejoin="round"/>
+    <text x="392" y="560" font-family="Palatino Linotype, Georgia, serif" font-style="italic" font-size="24" fill="#f0954a">hereda de</text>
+    <!-- DigitalProduct card -->
+    <g transform="translate(130 610)">
+      <rect width="460" height="250" rx="20" fill="#16274a" stroke="#f0954a" stroke-width="2"/>
+      <rect width="460" height="64" rx="20" fill="#2a2b3e"/><rect y="44" width="460" height="20" fill="#2a2b3e"/>
+      <use href="#wire" x="24" y="10" width="34" height="42"/>
+      <text x="74" y="42" font-family="Consolas, monospace" font-size="22" fill="#f5eedf"><tspan fill="#f0954a">class</tspan> DigitalProduct(Product)</text>
+      <g font-family="Consolas, monospace" font-size="18" fill="#c9c0ad">
+        <text x="30" y="108"><tspan fill="#f0954a">+</tspan> size_mb</text>
+        <text x="30" y="142"><tspan fill="#f0954a">+</tspan> stock = 999999</text>
+        <line x1="30" y1="164" x2="430" y2="164" stroke="#f5eedf" stroke-opacity=".14"/>
+        <text x="30" y="198"><tspan fill="#f0954a">↻</tspan> reduce_stock()  <tspan fill="#9aa3b8" font-size="15">redefinido</tspan></text>
+        <text x="30" y="230"><tspan fill="#f0954a">↻</tspan> __str__()       <tspan fill="#9aa3b8" font-size="15">redefinido</tspan></text>
+      </g>
+    </g>
+  </svg>
+  <div class="folio">5</div>
+</section>
+
+<!-- 6 · Herencia (texto) -->
+<section class="page" aria-label="Página 6">
+  <div class="runner">Capítulo dos</div>
+  <div class="pad">
+    <p class="kicker">Capítulo dos · Herencia</p>
+    <h2 class="h1" style="font-size:calc(var(--u)*7.6)">Product y<br><em>DigitalProduct</em></h2>
+    <p class="body"><code>Product</code> guarda nombre, precio, stock y categoría. <code>DigitalProduct</code> no empieza de cero: llama a <code>super().__init__</code> y solo añade lo suyo.</p>
+<pre class="code" data-label="inventario.py"><span class="k">class</span> <span class="f">DigitalProduct</span>(Product):
+    <span class="k">def</span> <span class="f">__init__</span>(self, name, price, size_mb,
+                 category=<span class="s">"Digital"</span>):
+        <span class="d">super</span>().__init__(name, price, <span class="s">999999</span>, category)
+        self.size_mb = size_mb</pre>
+    <div class="cols">
+      <div><h3>Hereda</h3><ul>
+        <li>price · stock<small>con su validación</small></li>
+        <li>add_stock()</li>
+        <li>total_value()</li>
+      </ul></div>
+      <div><h3>Redefine</h3><ul>
+        <li>reduce_stock()<small>registra la descarga</small></li>
+        <li>__str__()<small>muestra MB y [DIGITAL]</small></li>
+      </ul></div>
+    </div>
+    <div class="specimen" style="margin-top:calc(var(--u)*4)">
+      <p class="kicker">Así se imprime</p>
+      <p>Curso Python Avanzado | $299.00 | 150 MB | Cursos [DIGITAL]</p>
+    </div>
+  </div>
+  <div class="folio">6</div>
+</section>
+
+<!-- 7 · Inventory (ilustración + título) -->
+<section class="page night inv-left" aria-label="Página 7">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="720" height="1000" fill="url(#g-sky)"/>
+    <circle cx="560" cy="200" r="260" fill="url(#g-glow)"/>
+    <!-- hanging sign -->
+    <g transform="translate(0 0)">
+      <line x1="270" y1="490" x2="300" y2="540" stroke="#9aa3b8" stroke-width="2"/>
+      <line x1="450" y1="490" x2="420" y2="540" stroke="#9aa3b8" stroke-width="2"/>
+      <rect x="230" y="455" width="260" height="46" rx="8" fill="#f5eedf"/>
+      <text x="360" y="485" text-anchor="middle" font-family="Consolas, monospace" font-size="21" fill="#0e1a30">self._products</text>
+    </g>
+    <!-- shelf frame -->
+    <g>
+      <rect x="110" y="540" width="16" height="330" fill="#2a3f6a"/><rect x="594" y="540" width="16" height="330" fill="#2a3f6a"/>
+      <rect x="96" y="540" width="528" height="14" rx="3" fill="#3a5384"/>
+      <rect x="96" y="700" width="528" height="16" rx="3" fill="#f0954a"/>
+      <rect x="96" y="716" width="528" height="8" fill="#b85a1e"/>
+      <rect x="96" y="856" width="528" height="16" rx="3" fill="#f0954a"/>
+      <rect x="96" y="872" width="528" height="8" fill="#b85a1e"/>
+    </g>
+    <!-- physical boxes (shelf 1) -->
+    <g font-family="Palatino Linotype, Georgia, serif" font-size="26" text-anchor="middle" fill="#0e1a30">
+      <g><rect x="142" y="598" width="78" height="102" rx="4" fill="#f3e7cf"/><rect x="142" y="598" width="78" height="14" fill="#e8843c" opacity=".55"/><text x="181" y="666">1</text></g>
+      <g><rect x="230" y="620" width="78" height="80" rx="4" fill="#ebdcbf"/><rect x="230" y="620" width="78" height="14" fill="#e8843c" opacity=".55"/><text x="269" y="676">2</text></g>
+      <g><rect x="318" y="606" width="78" height="94" rx="4" fill="#f3e7cf"/><rect x="318" y="606" width="78" height="14" fill="#e8843c" opacity=".55"/><text x="357" y="670">3</text></g>
+      <g><rect x="406" y="588" width="78" height="112" rx="4" fill="#ebdcbf"/><rect x="406" y="588" width="78" height="14" fill="#e8843c" opacity=".55"/><text x="445" y="662">4</text></g>
+      <g><rect x="494" y="628" width="78" height="72" rx="4" fill="#f3e7cf"/><rect x="494" y="628" width="78" height="14" fill="#e8843c" opacity=".55"/><text x="533" y="680">5</text></g>
+    </g>
+    <!-- digital boxes (shelf 2) -->
+    <g font-family="Palatino Linotype, Georgia, serif" font-size="26" text-anchor="middle" fill="#f0954a">
+      <rect x="142" y="760" width="78" height="96" rx="4" fill="rgba(240,149,74,.1)" stroke="#f0954a" stroke-width="2" stroke-dasharray="6 5"/><text x="181" y="818">6</text>
+      <rect x="230" y="770" width="78" height="86" rx="4" fill="rgba(240,149,74,.1)" stroke="#f0954a" stroke-width="2" stroke-dasharray="6 5"/><text x="269" y="822">7</text>
+      <text x="460" y="820" font-style="italic" font-size="22" fill="#9aa3b8">digitales, siempre</text>
+      <text x="460" y="846" font-style="italic" font-size="22" fill="#9aa3b8">disponibles</text>
+    </g>
+    <text x="360" y="930" text-anchor="middle" font-family="Consolas, monospace" font-size="18" letter-spacing="1" fill="#9aa3b8">len(inventory) == 7</text>
+  </svg>
+  <div class="runner">Sistema de Inventario</div>
+  <div class="pad">
+    <p class="kicker">Capítulo tres</p>
+    <h2 class="display" style="margin-top:calc(var(--u)*3)">Inven&shy;tory</h2>
+    <p class="lead" style="font-size:calc(var(--u)*4.4);margin-top:calc(var(--u)*2.4)">la <em style="color:var(--orange-soft)">protagonista</em></p>
+    <p class="body muted" style="max-width:82%">Guarda todos los productos en una lista privada y es la única que sabe recorrerla, buscarla y resumirla.</p>
+  </div>
+  <div class="folio">7</div>
+</section>
+
+<!-- 8 · Métodos -->
+<section class="page" aria-label="Página 8">
+  <div class="runner">Capítulo tres</div>
+  <div class="pad">
+    <p class="kicker">Método por método</p>
+    <ol class="methods">
+      <li><i>1</i><code>__init__()</code><span>Crea <q>self._products = []</q>.</span></li>
+      <li><i>2</i><code>add_product(product)</code><span>Solo acepta <q>Product</q> o subclases (<q>isinstance</q>). Agregó los 7.</span></li>
+      <li><i>3</i><code>search_by_name(name)</code><span>Compara en minúsculas; si no hay coincidencia devuelve <q>None</q>. Mouse Logitech MX: encontrado, valor $17,000.00. Impresora Laser: no está.</span></li>
+      <li><i>4</i><code>list_all()</code><span>Imprime la tabla numerada; si está vacío lo avisa.</span></li>
+      <li><i>5</i><code>total_inventory_value()</code><span>Suma precio × stock, sin digitales: <q>$100,850.00</q>.</span></li>
+      <li><i>6</i><code>low_stock_products(minimum=10)</code><span>Físicos con menos de 10 unidades: 4.</span></li>
+      <li><i>7</i><code>__len__()</code><span>Permite <q>len(inventory)</q>.</span></li>
+      <li><i>8</i><code>__str__()</code><span>Devuelve <q>Inventario con 0 productos</q> al arrancar.</span></li>
+    </ol>
+  </div>
+  <div class="folio">8</div>
+</section>
+
+<!-- 9 · Encapsulamiento -->
+<section class="page" aria-label="Página 9">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g transform="translate(470 40)" fill="none" stroke="#a3440c" stroke-opacity=".16" stroke-width="14">
+      <path d="M60 230 V150 a110 110 0 0 1 220 0 V230"/>
+      <rect x="10" y="230" width="320" height="270" rx="34" fill="#e8843c" fill-opacity=".07"/>
+      <circle cx="170" cy="345" r="30"/><path d="M170 375 V430" stroke-linecap="round"/>
+    </g>
+  </svg>
+  <div class="runner">Sistema de Inventario</div>
+  <div class="pad">
+    <p class="kicker">Capítulo cuatro</p>
+    <h2 class="h1" style="font-size:calc(var(--u)*8.4)">Encapsulamiento</h2>
+    <p class="body">El precio y el stock viven en <code>_price</code> y <code>_stock</code>. Desde fuera se usan <code>price</code> y <code>stock</code>, que pasan por un <em>setter</em> que rechaza valores negativos y deja el dato como estaba.</p>
+<pre class="code" data-label="Product" style="font-size:calc(var(--u)*2.1)"><span class="d">@property</span>
+<span class="k">def</span> <span class="f">price</span>(self):
+    <span class="k">return</span> self._price
+
+<span class="d">@price.setter</span>
+<span class="k">def</span> <span class="f">price</span>(self, value):
+    <span class="k">if</span> value &lt; <span class="s">0</span>:
+        print(<span class="s">f"Error: precio inválido ({value}). Sin cambio."</span>)
+        <span class="k">return</span>
+    self._price = value</pre>
+    <p class="note">Lo mismo hace <code>Inventory</code> con <code>_products</code>: la lista solo se toca a través de sus métodos.</p>
+    <div class="specimen">
+      <p class="kicker">En la ejecución real</p>
+      <p style="font-family:var(--serif);font-size:calc(var(--u)*2.6)">No aparece ningún mensaje <code>Error:</code>. Todos los precios y cantidades del programa eran válidos, así que el filtro nunca tuvo que actuar.</p>
+    </div>
+  </div>
+  <div class="folio">9</div>
+</section>
+
+<!-- 10 · Polimorfismo -->
+<section class="page night" aria-label="Página 10">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <circle cx="140" cy="860" r="300" fill="url(#g-glow)"/>
+    <g fill="none" stroke="#f0954a" stroke-opacity=".18" stroke-width="2">
+      <path d="M-20 520 C 200 520, 260 400, 760 380"/><path d="M-20 520 C 200 520, 260 640, 760 660"/>
+    </g>
+  </svg>
+  <div class="runner">Capítulo cuatro</div>
+  <div class="pad">
+    <p class="kicker">Mismo mensaje, otra respuesta</p>
+    <h2 class="h1" style="font-size:calc(var(--u)*8.4)">Polimor<em>fismo</em></h2>
+    <p class="body">Las ventas llaman a <code>reduce_stock()</code> sin preguntar qué tipo de producto es. Cada clase responde a su manera.</p>
+<pre class="code" data-label="ventas">inventory.search_by_name(
+    <span class="s">"Laptop Dell XPS 13"</span>
+).reduce_stock(<span class="s">2</span>)
+inventory.search_by_name(
+    <span class="s">"Curso Python Avanzado"</span>
+).reduce_stock(<span class="s">10</span>)</pre>
+    <div class="duo">
+      <div class="card">
+        <p class="kicker">Product</p>
+        <p>Resta en silencio: la laptop pasa de <b>5</b> <span class="big-arrow" style="font-size:1em">→</span> <b>3</b> unidades.</p>
+      </div>
+      <div class="card hot">
+        <p class="kicker">DigitalProduct</p>
+        <p>No resta nada y lo anuncia:</p>
+        <samp>Descarga de 'Curso Python Avanzado' registrada. Siempre disponible.</samp>
+      </div>
+    </div>
+    <p class="body muted" style="margin-top:auto">Pasa lo mismo con <code>__str__()</code>: <code>list_all()</code> imprime cada producto y cada uno decide cómo verse.</p>
+  </div>
+  <div class="folio">10</div>
+</section>
+
+<!-- 11 · Valor total -->
+<section class="page" aria-label="Página 11">
+  <div class="runner">Sistema de Inventario</div>
+  <div class="pad">
+    <p class="kicker">Capítulo cinco · Resultados</p>
+    <p class="hero"><sup>$</sup>100,850<small>.00</small></p>
+    <p class="lead" style="margin-top:calc(var(--u)*2.6)">Valor total del inventario físico, después de las ventas.</p>
+    <ul class="bars" aria-label="Valor por producto, precio por stock final">
+      <li title="Laptop Dell XPS 13: $15,000.00 × 3 = $45,000.00"><span class="nm">Laptop Dell XPS 13</span><span class="vl">$45,000<small>3 × $15,000</small></span><span class="track"><span class="fill" style="width:100%"></span></span></li>
+      <li title='Monitor 24" 4K: $4,500.00 × 8 = $36,000.00'><span class="nm">Monitor 24" 4K</span><span class="vl">$36,000<small>8 × $4,500</small></span><span class="track"><span class="fill" style="width:80%"></span></span></li>
+      <li title="Mouse Logitech MX: $850.00 × 20 = $17,000.00"><span class="nm">Mouse Logitech MX</span><span class="vl">$17,000<small>20 × $850</small></span><span class="track"><span class="fill" style="width:37.78%"></span></span></li>
+      <li title="Teclado Mecánico: $2,200.00 × 1 = $2,200.00"><span class="nm">Teclado Mecánico</span><span class="vl">$2,200<small>1 × $2,200</small></span><span class="track"><span class="fill" style="width:4.89%"></span></span></li>
+      <li title="Webcam HD 1080p: $650.00 × 1 = $650.00"><span class="nm">Webcam HD 1080p</span><span class="vl">$650<small>1 × $650</small></span><span class="track"><span class="fill" style="width:1.44%"></span></span></li>
+    </ul>
+    <p class="note">Los dos productos digitales no suman: <code>total_inventory_value()</code> los deja fuera, porque su stock de 999999 es simbólico.</p>
+  </div>
+  <div class="folio">11</div>
+</section>
+
+<!-- 12 · Stock y alertas -->
+<section class="page" aria-label="Página 12">
+  <div class="runner">Capítulo cinco</div>
+  <div class="pad">
+    <p class="kicker">Stock antes y después</p>
+    <div class="sales" aria-label="Ventas procesadas">
+      <span>Laptop −2</span><span>Teclado −2</span><span class="dl">Curso −10 · descarga</span><span>Webcam −5</span>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw-before"></i>Antes</span><span><i class="sw-after"></i>Después</span><span><i class="sw-min"></i>Mínimo 10</span>
+    </div>
+    <ul class="stock" aria-label="Stock por producto físico, antes y después de las ventas">
+      <li title="Laptop Dell XPS 13: 5 → 3"><span class="nm">Laptop Dell XPS 13</span><span class="st"><span class="b" style="width:25%"></span><span class="a" style="width:15%"></span><span class="min"></span></span><span class="vl">5 → 3</span></li>
+      <li title="Mouse Logitech MX: 20 → 20"><span class="nm">Mouse Logitech MX</span><span class="st"><span class="b" style="width:100%"></span><span class="a" style="width:100%"></span><span class="min"></span></span><span class="vl same">20 = 20</span></li>
+      <li title="Teclado Mecánico: 3 → 1"><span class="nm">Teclado Mecánico</span><span class="st"><span class="b" style="width:15%"></span><span class="a" style="width:5%"></span><span class="min"></span></span><span class="vl">3 → 1</span></li>
+      <li title='Monitor 24" 4K: 8 → 8'><span class="nm">Monitor 24" 4K</span><span class="st"><span class="b" style="width:40%"></span><span class="a" style="width:40%"></span><span class="min"></span></span><span class="vl same">8 = 8</span></li>
+      <li title="Webcam HD 1080p: 6 → 1"><span class="nm">Webcam HD 1080p</span><span class="st"><span class="b" style="width:30%"></span><span class="a" style="width:5%"></span><span class="min"></span></span><span class="vl">6 → 1</span></li>
+    </ul>
+    <div class="axis" aria-hidden="true"><span></span><div><span>0</span><span>10</span><span>20</span></div><span></span></div>
+    <div class="alerts" role="group" aria-label="Alertas de stock bajo">
+      <p class="kicker">4 alertas · menos de 10 unidades</p>
+      <ul>
+        <li><span class="ic" aria-hidden="true">!</span><span><b>Laptop Dell XPS 13</b>solo 3 unidades</span></li>
+        <li><span class="ic" aria-hidden="true">!</span><span><b>Teclado Mecánico</b>solo 1 unidades</span></li>
+        <li><span class="ic" aria-hidden="true">!</span><span><b>Monitor 24" 4K</b>solo 8 unidades</span></li>
+        <li><span class="ic" aria-hidden="true">!</span><span><b>Webcam HD 1080p</b>solo 1 unidades</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="folio">12</div>
+</section>
+
+<!-- 13 · Conclusión -->
+<section class="page" aria-label="Página 13">
+  <div class="runner">Sistema de Inventario</div>
+  <span class="ghost" aria-hidden="true" style="right:calc(var(--u)*-4);top:calc(var(--u)*2);font-size:calc(var(--u)*48)">fin</span>
+  <div class="pad">
+    <p class="kicker">Conclusión</p>
+    <h2 class="h1">Tres ideas,<br><em>un sistema</em></h2>
+    <p class="quote">Cada clase hace una sola cosa bien, e <code>Inventory</code> las pone a trabajar juntas.</p>
+    <ul class="takeaways">
+      <li>
+        <svg viewBox="0 0 60 60" aria-hidden="true"><rect x="18" y="6" width="24" height="16" rx="3" fill="#0e1a30"/><rect x="6" y="38" width="20" height="16" rx="3" fill="none" stroke="#a3440c" stroke-width="2.5" stroke-dasharray="4 3"/><rect x="34" y="38" width="20" height="16" rx="3" fill="#e8843c"/><path d="M30 22v8M16 38v-8h28v8" fill="none" stroke="#0e1a30" stroke-width="2.5"/></svg>
+        <div><b>Herencia</b><span><code>DigitalProduct</code> reutiliza <code>Product</code> y cambia solo dos métodos.</span></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 60 60" aria-hidden="true"><path d="M20 26v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#0e1a30" stroke-width="3"/><rect x="12" y="26" width="36" height="28" rx="5" fill="#e8843c"/><circle cx="30" cy="38" r="4" fill="#0e1a30"/><path d="M30 41v6" stroke="#0e1a30" stroke-width="3"/></svg>
+        <div><b>Encapsulamiento</b><span>Ni precio ni stock pueden quedar en negativo.</span></div>
+      </li>
+      <li>
+        <svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="10" cy="30" r="5" fill="#0e1a30"/><path d="M15 30 C30 30 30 14 50 14M15 30 C30 30 30 46 50 46" fill="none" stroke="#0e1a30" stroke-width="2.5"/><circle cx="50" cy="14" r="5" fill="#e8843c"/><circle cx="50" cy="46" r="5" fill="none" stroke="#a3440c" stroke-width="2.5"/></svg>
+        <div><b>Polimorfismo</b><span>La misma venta descuenta una laptop y registra una descarga.</span></div>
+      </li>
+    </ul>
+  </div>
+  <div class="folio">13</div>
+</section>
+
+<!-- 14 · Contraportada -->
+<section class="page night backcover" aria-label="Página 14, contraportada">
+  <svg class="art" viewBox="0 0 720 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="720" height="1000" fill="url(#g-sky)"/>
+    <circle cx="360" cy="330" r="300" fill="url(#g-sun)" opacity=".35"/>
+    <g fill="none" stroke="#f5eedf" stroke-opacity=".07"><circle cx="360" cy="330" r="200"/><circle cx="360" cy="330" r="300"/></g>
+  </svg>
+  <div class="pad">
+    <svg class="emblem" viewBox="200 440 340 300" aria-hidden="true">
+      <use href="#cube" x="240" y="560" width="120" height="140"/>
+      <use href="#cube" x="300" y="595" width="120" height="140"/>
+      <use href="#cube" x="360" y="630" width="120" height="140" style="--cl:#f0954a;--cr:#c2611f"/>
+      <use href="#cube" x="240" y="490" width="120" height="140" style="--cl:#f0954a;--cr:#c2611f"/>
+      <use href="#wire" x="330" y="460" width="96" height="112"/>
+    </svg>
+    <h2>Sistema de Inventario<br><em>en Python</em></h2>
+    <p class="colophon">Gregory · Bootcamp de Python.<br>Todos los datos salen de ejecutar <code style="color:var(--orange-soft)">inventario.py</code>.</p>
+    <div class="facts">
+      <div><b>3</b>clases</div><div><b>7</b>productos</div><div><b>4</b>alertas</div>
+    </div>
+    <p class="fin">— Fin —</p>
+  </div>
+  <div class="folio">14</div>
+</section>
+
+</div>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const book = document.getElementById('book');
+  const holder = document.getElementById('pages');
+  const stage = document.getElementById('stage');
+  const prevBtn = document.getElementById('prev');
+  const nextBtn = document.getElementById('next');
+  const statusEl = document.getElementById('status');
+  const dotsEl = document.getElementById('dots');
+  const pages = Array.from(holder.children);
+  const N = pages.length;              // 14
+  const LEAVES = N / 2 - 1;            // 6
+  const chapters = ['Portada','Qué hace el programa','Herencia','Inventory','Encapsulamiento y polimorfismo','Resultados','Conclusión y contraportada'];
+  const rm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let mode = null, cur = 0, busyUntil = 0, timers = [];
+  let leaves = [], sheets = [];
+
+  chapters.forEach((name, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Capítulo ${i + 1}: ${name}`);
+    b.addEventListener('click', () => go(i * 2));
+    dotsEl.appendChild(b);
+  });
+
+  function measure() {
+    const vw = innerWidth, vh = innerHeight;
+    const single = vw < 900;
+    let pw, ph;
+    if (!single) {
+      pw = Math.min((vw - 230) / 2, (vh - 130) * 0.72, 640);
+      ph = pw / 0.72;
+      root.style.setProperty('--t', '1');
+    } else {
+      pw = Math.min(vw - 40, 480);
+      ph = Math.min(pw * 1.72, vh - 118);
+      root.style.setProperty('--t', '1.16');
+    }
+    root.style.setProperty('--pw', Math.floor(pw) + 'px');
+    root.style.setProperty('--ph', Math.floor(ph) + 'px');
+    return single ? 'single' : 'double';
+  }
+
+  function div(cls) { const d = document.createElement('div'); d.className = cls; return d; }
+
+  function build(newMode) {
+    mode = newMode;
+    timers.forEach(clearTimeout); timers = []; busyUntil = 0;
+    pages.forEach(p => holder.appendChild(p));
+    book.replaceChildren();
+    book.className = 'book ' + mode;
+    leaves = []; sheets = [];
+    if (mode === 'double') {
+      cur = Math.floor(cur / 2) * 2;
+      const bl = div('base base-left'), br = div('base base-right');
+      pages[0].dataset.side = 'L'; bl.appendChild(pages[0]);
+      pages[N - 1].dataset.side = 'R'; br.appendChild(pages[N - 1]);
+      book.append(bl, br);
+      for (let k = 0; k < LEAVES; k++) {
+        const leaf = div('leaf'), f = div('face front'), b = div('face back');
+        const pf = pages[2 * k + 1], pb = pages[2 * k + 2];
+        pf.dataset.side = 'R'; pb.dataset.side = 'L';
+        f.appendChild(pf); b.appendChild(pb);
+        leaf.append(f, b);
+        book.appendChild(leaf); leaves.push(leaf);
+      }
+    } else {
+      pages.forEach(p => {
+        const s = div('sheet'); p.dataset.side = 'S'; s.appendChild(p);
+        book.appendChild(s); sheets.push(s);
+      });
+    }
+    render(null);
+  }
+
+  function staticZ(i, turned, total) { return turned ? i + 1 : 2 * total - i; }
+
+  function render(from) {
+    timers.forEach(clearTimeout); timers = [];
+    const d = (from === null || rm.matches) ? 0 : (mode === 'double' ? 950 : 620);
+    const stagger = mode === 'double' ? 140 : 90;
+    root.style.setProperty('--dur', d + 'ms');
+    const items = mode === 'double' ? leaves : sheets;
+    const target = mode === 'double' ? cur / 2 : cur;
+    const origin = from === null ? target : (mode === 'double' ? from / 2 : from);
+    const total = items.length;
+    const forward = target > origin;
+    const moving = [];
+    items.forEach((el, i) => {
+      const turned = i < target, was = i < origin;
+      el.style.transitionDelay = '0ms';
+      if (turned !== was) moving.push(i);
+      else el.style.zIndex = staticZ(i, turned, total);
+    });
+    if (!forward) moving.reverse();
+    moving.forEach((i, n) => {
+      const el = items[i];
+      el.style.zIndex = 100 + (forward ? i : total - i);
+      const delay = d ? n * stagger : 0;
+      el.style.transitionDelay = delay + 'ms';
+      if (d) {
+        timers.push(setTimeout(() => el.classList.add('turning'), delay));
+        timers.push(setTimeout(() => el.classList.remove('turning'), delay + d + 30));
+      }
+    });
+    items.forEach((el, i) => el.classList.toggle(mode === 'double' ? 'flipped' : 'turned', i < target));
+    const end = d ? d + Math.max(0, moving.length - 1) * stagger + 40 : 0;
+    busyUntil = performance.now() + end;
+    const settle = () => items.forEach((el, i) => {
+      el.style.zIndex = staticZ(i, i < target, total);
+      el.style.transitionDelay = '0ms';
+      el.classList.remove('turning');
+    });
+    if (end) timers.push(setTimeout(settle, end)); else settle();
+    updateUI();
+  }
+
+  function updateUI() {
+    const vis = mode === 'double' ? [cur, cur + 1] : [cur];
+    pages.forEach((p, i) => {
+      const on = vis.includes(i);
+      p.inert = !on;
+      if (on) p.removeAttribute('aria-hidden'); else p.setAttribute('aria-hidden', 'true');
+    });
+    const chap = Math.floor(cur / 2);
+    statusEl.textContent = mode === 'double'
+      ? `Páginas ${cur + 1}–${cur + 2} de ${N}`
+      : `Página ${cur + 1} de ${N}`;
+    Array.from(dotsEl.children).forEach((b, i) => b.setAttribute('aria-current', i === chap ? 'true' : 'false'));
+    prevBtn.disabled = cur === 0;
+    nextBtn.disabled = mode === 'double' ? cur >= N - 2 : cur >= N - 1;
+    try { history.replaceState(null, '', '#p' + (cur + 1)); } catch (e) {}
+  }
+
+  function go(n, force) {
+    if (!force && performance.now() < busyUntil) return;
+    n = Math.max(0, Math.min(N - 1, n));
+    if (mode === 'double') n = Math.floor(n / 2) * 2;
+    if (n === cur) return;
+    const from = cur; cur = n; render(from);
+  }
+  const step = dir => go(cur + dir * (mode === 'double' ? 2 : 1));
+
+  prevBtn.addEventListener('click', () => step(-1));
+  nextBtn.addEventListener('click', () => step(1));
+
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); step(1); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
+    else if (k === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+    else if (k === 'Home') { e.preventDefault(); go(0); }
+    else if (k === 'End') { e.preventDefault(); go(N - 1); }
+  });
+
+  // Swipe: touch events for fingers (robust on iOS/Android), pointer events for mouse/pen drags.
+  let sx = null, sy = 0;
+  const swipe = (x, y) => {
+    if (sx === null) return;
+    const dx = x - sx, dy = y - sy; sx = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) step(dx < 0 ? 1 : -1);
+  };
+  stage.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { sx = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    const t = e.changedTouches[0]; if (t) swipe(t.clientX, t.clientY);
+  }, { passive: true });
+  stage.addEventListener('touchcancel', () => { sx = null; }, { passive: true });
+  stage.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || !e.isPrimary) return;
+    sx = e.clientX; sy = e.clientY;
+  });
+  stage.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') swipe(e.clientX, e.clientY); });
+
+  window.addEventListener('hashchange', () => {
+    const m = /^#p(\d+)$/.exec(location.hash);
+    if (m) go(parseInt(m[1], 10) - 1, true);
+  });
+
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { const m = measure(); if (m !== mode) build(m); }, 120);
+  });
+
+  const m0 = /^#p(\d+)$/.exec(location.hash);
+  if (m0) cur = Math.max(0, Math.min(N - 1, parseInt(m0[1], 10) - 1));
+  build(measure());
+})();
+</script>
+</body>
+</html>
